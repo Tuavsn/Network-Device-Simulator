@@ -1,13 +1,12 @@
 package device
 
 import (
-	// "encoding/json"
-	// "encoding/xml"
-	// "fmt"
+	"encoding/json"
+	"encoding/xml"
 	"sync"
 	"time"
+	"fmt"
 
-	"github.com/docker/docker/libnetwork/drivers/host"
 	"github.com/google/uuid"
 )
 
@@ -51,7 +50,7 @@ type Device struct {
 	MemoryUsage uint64  `json:"memory_usage" xml:"memory-usage"`
 	MemoryTotal uint64  `json:"memory_total" xml:"memory-total"`
 	Temperature float64 `json:"temperature" xml:"temperature"`
-	Uptime      int     `json:"uptime" xml:"uptime"`
+	Uptime      int64     `json:"uptime" xml:"uptime"`
 
 	// Alarms and Events
 	Alarms []*Alarm `json:"alarms" xml:"alarms>alarm"`
@@ -138,7 +137,7 @@ func (d *Device) Reboot() {
 	// Clear interface statistics
 	for _, iface := range d.Interfaces {
 		if iface.Stats != nil {
-			iface.Stats = &InterfaceStatistics{LastClear: time.Now()}
+			iface.Stats = &InterfaceStats{LastClear: time.Now()}
 		}
 	}
 	d.LastUpdated = time.Now()
