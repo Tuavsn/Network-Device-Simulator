@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/device-sim/api/rest"
+	"github.com/device-sim/internal/behavior"
 	"github.com/device-sim/internal/device"
 	"github.com/gorilla/mux"
 	"github.com/sirupsen/logrus"
@@ -52,8 +53,8 @@ func main() {
 	logger.Info("===========================================")
 
 	// Create context for graceful shutdown
-	// ctx, cancel := context.WithCancel(context.Background())
-	// defer cancel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	// Create device factory
 	factory := device.NewDeviceFactory()
@@ -64,6 +65,13 @@ func main() {
 		logger.Fatal("Failed to create device")
 	}
 	logger.Infof("Created device: %s (Type: %s, Vendor: %s, Model: %s)", dev.Name, dev.Type, dev.Vendor, dev.Model)
+
+	// Start telemetry and alarm simulations
+	telemetrySim := behavior.NewTelemetrySim(dev)
+	telemetrySim.Start(ctx)
+
+	alarmSim := behavior.NewAlarmSimulator(dev)
+	alarmSim.Start(ctx)
 
 	// REST API Server (for this single device)
 	restAPI := rest.NewAPI(dev)
@@ -93,6 +101,11 @@ func main() {
 	<-sigChan
 	logger.Info("Shutdown signal received, stopping servers...")
 
+	// Stop simulators
+	telemetrySim.Stop()
+	alarmSim.Stop()
+
+	// Shutdown HTTP server
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 	httpServer.Shutdown(shutdownCtx)
