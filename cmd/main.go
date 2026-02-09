@@ -12,6 +12,9 @@ import (
 	"time"
 
 	"github.com/device-sim/api/rest"
+	"github.com/device-sim/internal/protocol/netconf"
+	"github.com/device-sim/internal/protocol/gnmi"
+	"github.com/device-sim/internal/protocol/snmp"
 	"github.com/device-sim/internal/behavior"
 	"github.com/device-sim/internal/device"
 	"github.com/gorilla/mux"
@@ -73,6 +76,35 @@ func main() {
 	alarmSim := behavior.NewAlarmSimulator(dev)
 	alarmSim.Start(ctx)
 
+	// Start protocol servers
+	// NETCONF Server
+	netconfServer := netconf.NewServer(*netconfPort, dev)
+	go func() {
+		logger.Infof("Starting NETCONF server on port %d", *netconfPort)
+		if err := netconfServer.Start(ctx); err != nil {
+			logger.Errorf("NETCONF server error: %v", err)
+		}
+	}()
+
+	// SNMP Server
+	snmpServer := snmp.NewServer(*snmpPort, dev)
+	go func() {
+		logger.Infof("Starting SNMP server on port %d", *snmpPort)
+		if err := snmpServer.Start(ctx); err != nil {
+			logger.Errorf("SNMP server error: %v", err)
+		}
+	}()
+
+	// gNMI Server
+	gnmiServer := gnmi.NewServer(*gnmiPort, dev)
+	go func() {
+		logger.Infof("Starting gNMI server on port %d", *gnmiPort)
+		if err := gnmiServer.Start(ctx); err != nil {
+			logger.Errorf("gNMI server error: %v", err)
+		}
+	}()
+
+
 	// REST API Server (for this single device)
 	restAPI := rest.NewAPI(dev)
 	router := mux.NewRouter()
@@ -92,7 +124,7 @@ func main() {
 	time.Sleep(500 * time.Millisecond)
 
 	// Print server status
-	printServerStatus(logger, *restPort)
+	printServerStatus(logger, *netconfPort, *snmpPort, *gnmiPort, *restPort)
 
 	// Wait for shutdown signal
 	sigChan := make(chan os.Signal, 1)
@@ -104,6 +136,11 @@ func main() {
 	// Stop simulators
 	telemetrySim.Stop()
 	alarmSim.Stop()
+
+	// Stop servers
+	netconfServer.Stop()
+	snmpServer.Stop()
+	gnmiServer.Stop()
 
 	// Shutdown HTTP server
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -147,34 +184,7 @@ func createDevice(factory *device.DeviceFactory, logger *logrus.Logger) *device.
 	return dev
 }
 
-// func printServerStatus(logger *logrus.Logger, netconfPort, snmpPort, gnmiPort, restPort int) {
-// 	hostname, _ := os.Hostname()
-
-// 	// Get local IP
-// 	localIP := getLocalIP()
-
-// 	logger.Info("===========================================")
-// 	logger.Info("    Network Device Simulator Running")
-// 	logger.Info("===========================================")
-// 	logger.Infof("Hostname: %s", hostname)
-// 	logger.Infof("Local IP: %s", localIP)
-// 	logger.Info("")
-// 	logger.Info("Protocol Endpoints:")
-// 	logger.Infof("  NETCONF:  ssh://%s:%d", localIP, netconfPort)
-// 	logger.Infof("  SNMP:     udp://%s:%d", localIP, snmpPort)
-// 	logger.Infof("  gNMI:     grpc://%s:%d", localIP, gnmiPort)
-// 	logger.Infof("  REST API: http://%s:%d", localIP, restPort)
-// 	logger.Info("")
-// 	logger.Info("Example commands:")
-// 	logger.Infof("  NETCONF:  ssh -p %d admin@%s", netconfPort, localIP)
-// 	logger.Infof("  SNMP:     snmpwalk -v2c -c public %s:%d", localIP, snmpPort)
-// 	logger.Infof("  REST:     curl http://%s:%d/api/v1/health", localIP, restPort)
-// 	logger.Info("")
-// 	logger.Info("Press Ctrl+C to shutdown")
-// 	logger.Info("===========================================")
-// }
-
-func printServerStatus(logger *logrus.Logger, restPort int) {
+func printServerStatus(logger *logrus.Logger, netconfPort, snmpPort, gnmiPort, restPort int) {
 	hostname, _ := os.Hostname()
 
 	// Get local IP
@@ -187,9 +197,14 @@ func printServerStatus(logger *logrus.Logger, restPort int) {
 	logger.Infof("Local IP: %s", localIP)
 	logger.Info("")
 	logger.Info("Protocol Endpoints:")
+	logger.Infof("  NETCONF:  ssh://%s:%d", localIP, netconfPort)
+	logger.Infof("  SNMP:     udp://%s:%d", localIP, snmpPort)
+	logger.Infof("  gNMI:     grpc://%s:%d", localIP, gnmiPort)
 	logger.Infof("  REST API: http://%s:%d", localIP, restPort)
 	logger.Info("")
 	logger.Info("Example commands:")
+	logger.Infof("  NETCONF:  ssh -p %d admin@%s", netconfPort, localIP)
+	logger.Infof("  SNMP:     snmpwalk -v2c -c public %s:%d", localIP, snmpPort)
 	logger.Infof("  REST:     curl http://%s:%d/api/v1/health", localIP, restPort)
 	logger.Info("")
 	logger.Info("Press Ctrl+C to shutdown")
