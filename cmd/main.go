@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/device-sim/api/rest"
-	"github.com/device-sim/internal/protocol/netconf"
-	"github.com/device-sim/internal/protocol/gnmi"
-	"github.com/device-sim/internal/protocol/snmp"
 	"github.com/device-sim/internal/behavior"
 	"github.com/device-sim/internal/device"
+	"github.com/device-sim/internal/protocol/gnmi"
+	"github.com/device-sim/internal/protocol/netconf"
+	"github.com/device-sim/internal/protocol/snmp"
 	"github.com/gorilla/mux"
 	"github.com/sirupsen/logrus"
 )
@@ -103,7 +103,6 @@ func main() {
 			logger.Errorf("gNMI server error: %v", err)
 		}
 	}()
-
 
 	// REST API Server (for this single device)
 	restAPI := rest.NewAPI(dev)
